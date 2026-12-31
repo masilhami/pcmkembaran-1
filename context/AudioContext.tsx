@@ -1,7 +1,8 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { RadioMetadata } from "@/lib/radioSchedule";
+import { ADZAN_DURATION, type RadioMetadata } from "@/lib/radioSchedule";
+import { prayerWindows, adzanFromSchedule } from "@/lib/prayerSchedule";
 
 type AudioState = {
   metadata: { title: string; artist: string; art: string; audio_url?: string | null; elapsed_seconds?: number | null };
@@ -28,6 +29,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const intentRef = useRef(false);
   const sourceRef = useRef('');
   const requestRef = useRef(0);
+  const clockOffsetRef = useRef(0);
   const [status, setStatus] = useState<RadioMetadata | null>(null);
   const [requested, setRequested] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -83,7 +85,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
       try {
         // Real length may differ from an administrator's duration metadata.
-        audio.currentTime = offset % audio.duration;
+        audio.currentTime = meta.type === 'adzan' ? Math.min(offset, Math.max(0,audio.duration - 0.1)) : offset % audio.duration;
       } catch { /* Live media can be unseekable. */ }
     };
     if (audio.readyState >= 1) seek();
@@ -99,6 +101,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, [stopJingle]);
 
   const applyStatus = useCallback((next: RadioMetadata) => {
+    // During the verified local adzan window, a cached pre-adzan reply must not interrupt it.
+    const currentAdzan = adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current), next, ADZAN_DURATION);
+    if (currentAdzan && next.type !== 'adzan') next = currentAdzan;
     const prev = statusRef.current;
     statusRef.current = next;
     setStatus(next);
@@ -135,6 +140,12 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       if (requestRef.current !== requestId) return null;
       if (typeof next.active !== 'boolean' || !next.source_key) throw new Error('Status radio tidak valid.');
       if (next.active && !statusRef.current) setHasError(false);
+      const serverMs = Date.parse(next.generated_at || '');
+      if (Number.isFinite(serverMs)) {
+        const delta = serverMs - Date.now();
+        // Ignore normal network/cache age instead of skewing a synchronized device clock.
+        clockOffsetRef.current = Math.abs(delta)>10000 ? delta : 0;
+      }
       applyStatus(next);
       return next;
     } catch {
@@ -156,6 +167,26 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const timer = setInterval(refreshStatus, 15000);
     return () => { clearInterval(timer); ++requestRef.current; };
   }, [refreshStatus]);
+
+  // A listener already on air can switch at the verified prayer boundary
+  // rather than waiting up to 15 seconds for the next ordinary metadata poll.
+  useEffect(() => {
+    if (!requested || !status?.prayer_schedule) return;
+    const now = Date.now()+clockOffsetRef.current;
+    const boundaries = prayerWindows(status.prayer_schedule, ADZAN_DURATION)
+      .flatMap(w => [w.start,w.end]).filter(t=>t>now).sort((a,b)=>a-b);
+    const when = boundaries[0];
+    if (!when) return;
+    const timer = setTimeout(() => {
+      if (!intentRef.current) return;
+      const latest = statusRef.current;
+      const adzan = latest && adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current),latest, ADZAN_DURATION);
+      if (adzan) applyStatus(adzan);
+      // At the end, resume the scheduled programme through the authoritative API.
+      void refreshStatus();
+    }, Math.max(0,when-now)+30);
+    return ()=>clearTimeout(timer);
+  }, [requested,status,applyStatus,refreshStatus]);
 
   const stop = useCallback(() => {
     intentRef.current = false;
@@ -245,7 +276,11 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
           setIsPlaying(false);
           if (!intentRef.current) return;
           void refreshStatus().then(next => {
-            if (next?.active && next.type !== 'youtube_live' && intentRef.current && audioRef.current?.ended) playSource(next, true);
+            if (next?.active && next.type !== 'youtube_live' && intentRef.current && audioRef.current?.ended) {
+              // Do not replay an ended adzan during the last fractional second of its window.
+              if (next.type === 'adzan' && sourceRef.current === next.source_key) return;
+              playSource(next, true);
+            }
           });
         }}
       />
