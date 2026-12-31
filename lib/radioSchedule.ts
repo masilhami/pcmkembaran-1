@@ -1,3 +1,4 @@
+import type { PrayerSchedule } from './prayerSchedule';
 // Shared, pure scheduler. No media is fetched here.
 export type Track = {
   trackTitle?: string; speaker?: string; duration?: number | string;
@@ -14,6 +15,8 @@ export type RadioMetadata = {
   title: string; artist: string; program_title: string; thumbnail: string;
   audio_url: string | null; elapsed_seconds: number; source_key: string;
   youtube_video_id: string | null;
+  prayer_schedule?: PrayerSchedule | null;
+  generated_at?: string;
 };
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const DAY_SECONDS = 86400;
@@ -124,7 +127,7 @@ export function resolveRadio(now: Date, config?: RadioConfig | null, prayerTimes
   if (prayer) return {
     ...base, active: true, type: 'adzan', audio_url: '/audio/adzan.mp3',
     title: `Panggilan Adzan - Waktu ${prayer[0].toUpperCase()}`, artist: 'PCM Kembaran',
-    program_title: 'Adzan Otomatis Wilayah Purwokerto', elapsed_seconds: clock.secondOfDay-prayer[1],
+    program_title: 'Adzan Otomatis Wilayah Banyumas', elapsed_seconds: clock.secondOfDay-prayer[1],
     source_key: `adzan:${clock.date}:${prayer[0]}`
   };
 
