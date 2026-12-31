@@ -43,13 +43,13 @@ test('weekday-specific block wins over an everyday block',()=>{
   assert.equal(activeSchedule([general,special],time('2026-12-31T01:15:00Z')).schedule.eventName,'Khusus');
 });
 
-test('adzan uses its existing local source and accurate length before station resumes',()=>{
+test('subuh uses its dedicated local source and accurate length before station resumes',()=>{
   const prayers = {subuh:8*3600};
   const meta = resolveRadio(time('2026-12-31T01:01:00Z'),config,prayers);
   assert.equal(meta.type,'adzan');
-  assert.equal(meta.audio_url,'/audio/adzan.mp3');
+  assert.equal(meta.audio_url,'/audio/adzan-subuh.mp3');
   assert.equal(meta.elapsed_seconds,60);
-  assert.equal(resolveRadio(time('2026-12-31T01:03:44Z'),config,prayers).type,'playlist_mp3');
+  assert.equal(resolveRadio(time('2026-12-31T01:03:08Z'),config,prayers).type,'playlist_mp3');
 });
 
 test('honest offline, user-configured filler and manual broadcast outside schedule',()=>{
