@@ -44,7 +44,7 @@ export default async function CategoryPage({
       {posts.length === 0 ? (
         <div className="empty-state">
           <div style={{ fontSize: '60px', marginBottom: '20px' }}>📂</div>
-          <p>Belum ada postingan untuk kategori <strong>{categoryTitle}</strong>.</p>
+          <p>Belum ada postingan yang dapat ditampilkan untuk kategori <strong>{categoryTitle}</strong>.</p>
           <Link href="/" className="back-link">Kembali ke Beranda</Link>
         </div>
       ) : (
@@ -59,7 +59,7 @@ export default async function CategoryPage({
                 {/* Thumbnail Gambar */}
                 <div className="news-image-wrapper">
                   <Image 
-                    src={post.image || "https://pcmkembaran.com/logo-md.png"} 
+                    src={post.image || "/logo-md.png"}
                     alt={post.title} 
                     fill
                     sizes="(max-width: 768px) 100vw, 280px"

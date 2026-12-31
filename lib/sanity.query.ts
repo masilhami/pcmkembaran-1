@@ -1,5 +1,12 @@
 import { client } from "./sanity.client";
 import { groq } from "next-sanity";
+import { cache } from "react";
+
+// Keep public lists available if the CMS temporarily hits its request limit.
+async function listOrEmpty(promise: Promise<any[]>) {
+  try { return (await promise) || []; }
+  catch (error) { console.warn("CMS list unavailable", error instanceof Error ? error.message : "unknown error"); return []; }
+}
 
 /**
  * Snippet Reusable - Kalibrasi Gambar (Anti-Hilang)
@@ -38,8 +45,7 @@ export async function getAllPosts() {
 /**
  * 2. Ambil Berita Terbaru
  */
-export async function getNewsPosts() {
-  return client.fetch(
+export const getNewsPosts = cache(async () => listOrEmpty(client.fetch(
     groq`*[_type == "post" && (category match "berita" || categories[0]->title match "Berita")] | order(publishedAt desc)[0...6] {
       _id,
       title,
@@ -51,14 +57,19 @@ export async function getNewsPosts() {
     }`,
     {},
     { cache: 'no-store' }
-  );
-}
+  )));
+
+export const getPopularNewsPosts = cache(async () => listOrEmpty(client.fetch(
+  groq`*[_type == "post" && (category match "berita" || categories[0]->title match "Berita")] | order(coalesce(views, 0) desc, publishedAt desc)[0...5] {
+    _id, title, "slug": slug.current, "category": "Berita", "views": coalesce(views, 0)
+  }`, {}, { cache: 'no-store' }
+)));
 
 /**
  * 3. Ambil Artikel Terbaru
  */
 export async function getArticlePosts() {
-  return client.fetch(
+  return listOrEmpty(client.fetch(
     groq`*[_type == "post" && (category match "artikel" || categories[0]->title match "Artikel")] | order(publishedAt desc)[0...5] {
       _id,
       title,
@@ -70,14 +81,14 @@ export async function getArticlePosts() {
     }`,
     {},
     { cache: 'no-store' }
-  );
+  ));
 }
 
 /**
  * 4. Fungsi Dinamis Rubrik (Halaman Kategori)
  */
 export async function getPostsByCategory(categoryName: string) {
-  return client.fetch(
+  return listOrEmpty(client.fetch(
     groq`*[(_type == "post" || _type == "jadwalKajian") && (category match $categoryName || categories[0]->title match $categoryName || "Jadwal Kajian" match $categoryName)] | order(publishedAt desc) {
       _id,
       _type,
@@ -97,7 +108,7 @@ export async function getPostsByCategory(categoryName: string) {
     }`,
     { categoryName },
     { cache: 'no-store' }
-  );
+  ));
 }
 
 /**
@@ -126,6 +137,7 @@ export async function getSinglePost(slug: string) {
       eventLocation,
       eventSpeaker,
       body, 
+      "excerpt": array::join(string::split(pt::text(body), "")[0...160], ""),
       "author": author->name,
       ustadz,
       waktu,
@@ -161,7 +173,7 @@ export async function getKhutbahPosts() {
  * 7. Postingan Terkait
  */
 export async function getRelatedPosts(category: string, currentSlug: string) {
-  return client.fetch(
+  return listOrEmpty(client.fetch(
     groq`*[_type in ["post", "jadwalKajian"] && (category match $category || categories[0]->title match $category || "Jadwal Kajian" match $category) && slug.current != $currentSlug] | order(publishedAt desc) [0...8] {
       _id,
       tipe,
@@ -176,7 +188,7 @@ export async function getRelatedPosts(category: string, currentSlug: string) {
     }`,
     { category, currentSlug },
     { cache: 'no-store' }
-  );
+  ));
 }
 
 /**

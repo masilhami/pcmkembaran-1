@@ -55,15 +55,15 @@ export default async function Home({
 
   // 🌟 TAMENG UTAMA: Amankan proses fetching data Sanity
   try {
-    const [fetchedAllPosts, fetchedKhutbahData, fetchedBentoData] = await Promise.all([
+    const [fetchedAllPosts, fetchedKhutbahData, fetchedBentoData] = await Promise.allSettled([
       getAllPosts(),
       getKhutbahPosts(),
       client.fetch(bentoQuery, {}, { cache: 'no-store' })
     ]);
 
-    allPosts = fetchedAllPosts || [];
-    khutbahData = fetchedKhutbahData || [];
-    if (fetchedBentoData) bentoData = fetchedBentoData;
+    if (fetchedAllPosts.status === "fulfilled") allPosts = fetchedAllPosts.value || [];
+    if (fetchedKhutbahData.status === "fulfilled") khutbahData = fetchedKhutbahData.value || [];
+    if (fetchedBentoData.status === "fulfilled" && fetchedBentoData.value) bentoData = fetchedBentoData.value;
 
   } catch (error) {
     // Mencatat error di server log Netlify tanpa merusak atau mematikan web pengunjung

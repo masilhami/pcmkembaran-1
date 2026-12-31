@@ -1,54 +1,28 @@
-'use client'
+'use client';
 
-import { useEffect } from 'react'
-import { useAudio } from '../context/AudioContext'
+import YouTube from 'react-youtube';
+import { useAudio } from '../context/AudioContext';
 
+// A real, visible YouTube player instead of an off-screen muted 1px iframe.
+// Only instantiate it when the listener asks to play a scheduled YouTube broadcast.
 export default function YouTubeManager() {
-  const { youtubeVideoId, isYouTubePlaying, setIsYouTubePlaying } = useAudio()
-
-  useEffect(() => {
-    const handleToggle = () => {
-      // Mencari elemen iframe global di dalam DOM
-      const iframe = document.getElementById('global-youtube-player') as HTMLIFrameElement | null
-      if (!iframe?.contentWindow) return
-
-      // Menggunakan status terpusat dari context untuk menentukan aksi berikutnya
-      if (isYouTubePlaying) {
-        // Jika sedang berputar, lakukan Mute dan Pause
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'mute' }), '*')
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo' }), '*')
-        
-        // Perbarui status global ke false
-        window.dispatchEvent(new CustomEvent('yt-status-change', { detail: false }))
-      } else {
-        // Jika sedang berhenti, lakukan Unmute, Play, dan maksimalkan Volume
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo' }), '*')
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'unMute' }), '*')
-        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [100] }), '*')
-        
-        // Perbarui status global ke true
-        window.dispatchEvent(new CustomEvent('yt-status-change', { detail: true }))
-      }
-    }
-
-    window.addEventListener('toggle-yt-player', handleToggle)
-    return () => window.removeEventListener('toggle-yt-player', handleToggle)
-  }, [isYouTubePlaying]) // Dependensi ditambahkan agar membaca status pemutaran terbaru
-
-  // JANGAN hilangkan ID global-youtube-player agar pencarian elemen di halaman lain tidak menghasilkan null
-  if (!youtubeVideoId) {
-    return <div id="global-youtube-player" className="hidden" />
-  }
+  const { youtubeVideoId, youtubeRequested, isYouTubePlaying, reportYouTubeState,
+    reportYouTubeError, toggleLivePlayback } = useAudio();
+  if (!youtubeVideoId || !youtubeRequested) return null;
 
   return (
-    <div className="fixed -top-[9999px] left-0 pointer-events-none">
-      <iframe
-        id="global-youtube-player"
-        src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&enablejsapi=1&playsinline=1`}
-        allow="autoplay; encrypted-media"
-        className="w-[1px] h-[1px] opacity-0"
-        title="Live Player"
+    <section className="fixed bottom-24 right-3 z-[10000] bg-slate-950 text-white rounded-xl p-3 shadow-2xl w-[min(380px,calc(100vw-24px))]" aria-label="Siaran video radio" >
+      <div className="flex items-center justify-between mb-2 gap-2">
+        <p className="text-xs font-bold">Radio Berkemajuan • YouTube</p>
+        <button type="button" onClick={toggleLivePlayback} className="text-xs text-red-200 px-2 py-1 border border-red-400 rounded" aria-label="Hentikan siaran video">Tutup</button>
+      </div>
+      <YouTube videoId={youtubeVideoId} className="w-full min-w-0"
+        iframeClassName="w-full h-[200px] rounded"
+        opts={{width:'100%',height:'200',playerVars:{autoplay:1,playsinline:1,controls:1}}}
+        onStateChange={event => reportYouTubeState(event.data === YouTube.PlayerState.PLAYING)}
+        onError={reportYouTubeError}
       />
-    </div>
-  )
+      {!isYouTubePlaying && <p className="text-xs mt-2 text-slate-300">Jika belum berputar, tekan tombol putar pada video.</p>}
+    </section>
+  );
 }

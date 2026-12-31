@@ -41,7 +41,8 @@ export default async function LatestPosts({
 }) {
   // PROTOKOL ASYNC: Wajib di-await untuk Next.js 15+
   const sParams = await searchParams;
-  const currentPage = Number(sParams?.page) || 1;
+  const requestedPage = Number(sParams?.page);
+  const currentPage = Number.isSafeInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000 ? requestedPage : 1;
   
   const allFetchedPosts = await getPaginatedPosts(currentPage);
   

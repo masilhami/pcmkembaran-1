@@ -1,9 +1,9 @@
-import { getNewsPosts } from "@/lib/sanity.query";
+import { getPopularNewsPosts } from "@/lib/sanity.query";
 import Link from "next/link";
 
 export default async function PopularSidebar() {
   // 1. Ambil data berita terbaru (Project ID: deyoeizv)
-  const popularData = await getNewsPosts();
+  const popularData = await getPopularNewsPosts();
 
   /** * PALET WARNA UNTUK ANGKA 01 - 05
    * Menggunakan warna khas PCM Kembaran
