@@ -13,6 +13,8 @@ export default function MainPlayer() {
     isYouTubeLive, 
     toggleYouTubeAudio,
     isYouTubePlaying,
+    requested,
+    hasError,
   } = useAudio()
 
   const [mounted, setMounted] = useState(false)
@@ -23,6 +25,7 @@ export default function MainPlayer() {
 
   // Menentukan status aktif gabungan dari state pusat (AudioProvider)
   const isOnAir = isPlaying || isYouTubePlaying
+  const playbackStatus = hasError ? "Siaran belum dapat diputar. Silakan coba lagi." : requested && !isOnAir ? "Menghubungkan siaran…" : !requested ? "Siap diputar" : "";
 
   if (!mounted) {
     return (
@@ -56,9 +59,10 @@ export default function MainPlayer() {
 
         {/* Metadata */}
         <div className="flex-1 w-full min-w-0 text-center md:text-left">
-          <h1 className="text-2xl md:text-5xl font-bold text-white leading-tight">LIVE 24 JAM</h1>
+          <h2 className="text-2xl md:text-5xl font-bold text-white leading-tight">LIVE 24 JAM</h2>
           <p className="mt-2 text-slate-400 text-sm md:text-lg truncate">{metadata.title || "Radio Streaming"}</p>
-          <p className="text-xs md:text-sm text-slate-500 truncate">{metadata.artist || "PCM Kembaran"}</p>
+          <p className="text-xs md:text-sm text-slate-400 truncate">{metadata.artist || "PCM Kembaran"}</p>
+          {playbackStatus && <p role="status" className={`mt-2 text-xs ${hasError ? "text-amber-300" : "text-cyan-200"}`}>{playbackStatus}</p>}
           
           {/* FIX POSISI BARU: Menggabungkan ON AIR dan Teks Slogan ke dalam satu baris Flexbox */}
           <div className="mt-3 md:mt-4 flex flex-col md:flex-row items-center md:justify-start gap-3 w-full min-w-0">
@@ -81,26 +85,20 @@ export default function MainPlayer() {
         {/* Play/Stop Button */}
         <div className="flex-shrink-0 mt-2 md:mt-0">
           <motion.button
-            key={isOnAir ? "stop" : "play"}
+            key={requested ? "stop" : "play"}
+            type="button"
+            aria-label={requested ? "Hentikan radio" : "Putar radio"}
             whileTap={{ scale: 0.95 }}
-            onClick={(e) => {
-              // 🟢 PERBAIKAN LOGIKA MUTLAK: Amankan event bubble jemaah agar sinkronisasi context 
-              // langsung tereksekusi tanpa interupsi native reload browser.
-              e.preventDefault();
-              e.stopPropagation();
-
-              // 🟢 FIX ADAPTIF: Sekarang tombol secara cerdas membedakan metode pemutaran.
-              // Jika status hulu terdeteksi sebagai basis YouTube (baik Live maupun Video Statis),
-              // tombol akan memotong jalur MP3 murni dan mengalihkan kendali penuh ke toggleYouTubeAudio().
+            onClick={() => {
               if (isYouTubeLive) {
                 toggleYouTubeAudio()
               } else {
                 toggleLivePlayback()
               }
             }}
-            className={`h-14 w-14 md:h-16 md:w-16 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer outline-none focus:outline-none ${isOnAir ? 'bg-red-500 shadow-[0_0_25px_rgba(239,68,68,0.4)]' : 'bg-cyan-500 shadow-[0_0_25px_rgba(6,182,212,0.4)]'}`}
+            className={`h-14 w-14 md:h-16 md:w-16 rounded-full flex items-center justify-center transition-all duration-300 ${requested ? 'bg-red-500' : 'bg-cyan-500'}`}
           >
-            {isOnAir ? <Square size={24} className="text-white" fill="white" /> : <Play size={24} className="text-white ml-1" fill="white" />}
+            {requested ? <Square size={24} className="text-white" fill="white" /> : <Play size={24} className="text-white" fill="white" />}
           </motion.button>
         </div>
 

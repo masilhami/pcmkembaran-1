@@ -1,7 +1,5 @@
 'use client' // Tambahkan ini agar aman untuk client-side handling
 
-import MainPlayer from '@/components/MainPlayer';
-import BottomPlayer from '@/components/BottomPlayer';
 import dynamic from 'next/dynamic';
 
 // 1. Matikan SSR untuk MainPlayer karena ia memuat YouTube iframe
@@ -51,7 +49,6 @@ export default function RadioPage() {
           </p>
         </section>
 
-        <BottomPlayer />
       </div>
     </main>
   );

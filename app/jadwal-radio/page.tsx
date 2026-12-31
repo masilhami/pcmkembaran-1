@@ -62,6 +62,7 @@ const getModeBadge = (mode: string) => {
   switch (mode) {
     case "live_relay":
     case "relay_radio_fm":
+    case "relay_stream":
       return <span className="px-2 py-1 text-xs font-semibold rounded bg-emerald-100 text-emerald-800">📡 Relay FM</span>;
     case "youtube_live":
       return <span className="px-2 py-1 text-xs font-semibold rounded bg-red-100 text-red-800">🎥 YouTube Live</span>;
@@ -86,7 +87,8 @@ export default async function JadwalRadioPage() {
 
   // Mengurutkan jadwal berdasarkan jam mulai siaran (startTime) terkecil
   const sortedSchedules = [...config.schedules].sort((a, b) => {
-    return a.startTime.localeCompare(b.startTime);
+    const minutes = (time: string) => { const [h,m] = time.split(":").map(Number); return h*60+m; };
+    return minutes(a.startTime)-minutes(b.startTime);
   });
 
   return (
@@ -109,7 +111,7 @@ export default async function JadwalRadioPage() {
         {/* LIST JADWAL */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div className="p-6 bg-slate-900 text-white flex justify-between items-center">
-            <h2 className="font-semibold text-lg">Rangkaian Acara Hari Ini</h2>
+            <h2 className="font-semibold text-lg">Rangkaian Acara Mingguan</h2>
             <span className="text-xs bg-slate-800 text-slate-300 px-3 py-1 rounded-full border border-slate-700">Waktu Indonesia Barat (WIB)</span>
           </div>
 

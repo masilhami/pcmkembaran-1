@@ -36,6 +36,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
+  staticRoutes.push(...["/artikel", "/radio", "/jadwal-radio"].map(path => ({url:baseUrl+path,lastModified:new Date(),changeFrequency:"daily" as const,priority:0.8})));
+
   let dynamicRoutes: MetadataRoute.Sitemap = [];
 
   // 🌟 PERBAIKAN SAKTI 2: Bungkus fetch Sanity dengan try-catch.
@@ -52,7 +54,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // PETAKAN DATA DARI SANITY KE FORMAT SITEMAP
     if (Array.isArray(posts)) {
-      dynamicRoutes = posts.map((post: any) => {
+      dynamicRoutes = posts.filter((post:any) => typeof (post.slug?.current || post.slug) === "string" && !!(post.slug?.current || post.slug)).map((post: any) => {
         // Amankan jika slug atau properti slug.current berbentuk objek/string kosong
         const postSlug = typeof post.slug === 'object' ? post.slug?.current : post.slug;
         const categoryPath = post.category?.toLowerCase().replace(/\s+/g, '-') || "berita";
