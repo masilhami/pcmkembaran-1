@@ -1,4 +1,5 @@
 import type { RadioMetadata } from './radioSchedule';
+import { adzanAsset } from './adzanAssets.mjs';
 // Validated daily Kembaran/Banyumas prayer schedule. No approximate times.
 export const PRAYER_NAMES = ['subuh','dzuhur','ashar','maghrib','isya'] as const;
 export type PrayerName = typeof PRAYER_NAMES[number];
@@ -40,21 +41,22 @@ export function parseEQuran(json: any, date: string): PrayerSchedule | null {
   const row = data.jadwal.find((item:any) => item?.tanggal_lengkap === date);
   return validateSchedule(row,date,'equran');
 }
-export function prayerWindows(schedule: PrayerSchedule | null | undefined, duration: number) {
+export function prayerWindows(schedule: PrayerSchedule | null | undefined) {
   if (!schedule) return [];
   return PRAYER_NAMES.map(name => {
     const start = Date.parse(`${schedule.date}T${schedule.times[name]}:00+07:00`);
-    return { name,start,end:start+duration*1000 };
+    const asset = adzanAsset(name);
+    return { name,start,end:start+asset.duration*1000, asset };
   }).filter(window => Number.isFinite(window.start));
 }
 
 // Local interruption uses only verified absolute WIB prayer windows.
-export function adzanFromSchedule(now: Date, meta: RadioMetadata, duration: number): RadioMetadata | null {
+export function adzanFromSchedule(now: Date, meta: RadioMetadata): RadioMetadata | null {
   const schedule = meta.prayer_schedule;
-  const active = prayerWindows(schedule,duration).find(w => now.getTime()>=w.start && now.getTime()<w.end);
+  const active = prayerWindows(schedule).find(w => now.getTime()>=w.start && now.getTime()<w.end);
   if (!active || !schedule) return null;
   return {
-    ...meta, active:true, type:'adzan', audio_url:'/audio/adzan.mp3', youtube_video_id:null,
+    ...meta, active:true, type:'adzan', audio_url:active.asset.path, youtube_video_id:null,
     title:`Panggilan Adzan - Waktu ${active.name.toUpperCase()}`, artist:'PCM Kembaran',
     program_title:'Adzan Otomatis Wilayah Banyumas',
     elapsed_seconds:Math.floor((now.getTime()-active.start)/1000),

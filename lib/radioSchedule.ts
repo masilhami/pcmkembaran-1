@@ -1,4 +1,5 @@
 import type { PrayerSchedule } from './prayerSchedule';
+import { adzanAsset } from './adzanAssets.mjs';
 // Shared, pure scheduler. No media is fetched here.
 export type Track = {
   trackTitle?: string; speaker?: string; duration?: number | string;
@@ -21,7 +22,6 @@ export type RadioMetadata = {
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const DAY_SECONDS = 86400;
 export const RADIO_THUMBNAIL = '/logo-md.png';
-export const ADZAN_DURATION = 224; // Existing local recording: 223.571 s.
 const stationDefault = 'Radio Berkemajuan';
 
 export function jakartaClock(now: Date) {
@@ -123,9 +123,9 @@ export function resolveRadio(now: Date, config?: RadioConfig | null, prayerTimes
   const thumb = config?.thumbnail || RADIO_THUMBNAIL;
   const base = { program_title: station, thumbnail: thumb, youtube_video_id: null };
   const clock = jakartaClock(now);
-  const prayer = Object.entries(prayerTimes || {}).find(([, start]) => Number.isFinite(start) && clock.secondOfDay >= start && clock.secondOfDay < start+ADZAN_DURATION);
+  const prayer = Object.entries(prayerTimes || {}).find(([name, start]) => Number.isFinite(start) && clock.secondOfDay >= start && clock.secondOfDay < start+adzanAsset(name).duration);
   if (prayer) return {
-    ...base, active: true, type: 'adzan', audio_url: '/audio/adzan.mp3',
+    ...base, active: true, type: 'adzan', audio_url: adzanAsset(prayer[0]).path,
     title: `Panggilan Adzan - Waktu ${prayer[0].toUpperCase()}`, artist: 'PCM Kembaran',
     program_title: 'Adzan Otomatis Wilayah Banyumas', elapsed_seconds: clock.secondOfDay-prayer[1],
     source_key: `adzan:${clock.date}:${prayer[0]}`

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { client } from './sanity.client';
 import prisma from './prisma';
-import { jakartaClock, resolveRadio, ADZAN_DURATION, type RadioConfig } from './radioSchedule';
+import { jakartaClock, resolveRadio, type RadioConfig } from './radioSchedule';
 import { parseMyQuran, parseEQuran, prayerSeconds, prayerWindows, type PrayerSchedule } from './prayerSchedule';
 
 const RADIO_QUERY = `coalesce(*[_type == "radioConfig"][0], *[_type == "radioSchedule"][0]) {
@@ -68,6 +68,6 @@ export async function currentRadio(now = new Date()) {
 
 export async function radioMetadataResponse() {
   const meta = await currentRadio();
-  const nearAdzan = prayerWindows(meta.prayer_schedule, ADZAN_DURATION).some(w => Math.abs(w.start-Date.now()) < 30000 || Math.abs(w.end-Date.now()) < 30000);
+  const nearAdzan = prayerWindows(meta.prayer_schedule).some(w => Math.abs(w.start-Date.now()) < 30000 || Math.abs(w.end-Date.now()) < 30000);
   return NextResponse.json(meta, {headers: {'Cache-Control':meta.type === 'adzan' || nearAdzan ? 'no-store, max-age=0' : 'public, max-age=0, s-maxage=5'}});
 }

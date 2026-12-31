@@ -1,8 +1,9 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ADZAN_DURATION, type RadioMetadata } from "@/lib/radioSchedule";
+import { type RadioMetadata } from "@/lib/radioSchedule";
 import { prayerWindows, adzanFromSchedule } from "@/lib/prayerSchedule";
+import { versionedAdzanUrl } from "@/lib/adzanAssets.mjs";
 
 type AudioState = {
   metadata: { title: string; artist: string; art: string; audio_url?: string | null; elapsed_seconds?: number | null };
@@ -74,7 +75,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     sourceRef.current = meta.source_key;
     const sourceKey = sourceRef.current;
     if (sourceChanged || !audio.getAttribute('src')) {
-      audio.src = meta.audio_url;
+      audio.src = meta.type === 'adzan' ? versionedAdzanUrl(meta.audio_url) : meta.audio_url;
       audio.load();
     }
 
@@ -102,8 +103,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const applyStatus = useCallback((next: RadioMetadata) => {
     // During the verified local adzan window, a cached pre-adzan reply must not interrupt it.
-    const currentAdzan = adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current), next, ADZAN_DURATION);
-    if (currentAdzan && next.type !== 'adzan') next = currentAdzan;
+    const currentAdzan = adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current), next);
+    if (currentAdzan) next = currentAdzan;
     const prev = statusRef.current;
     statusRef.current = next;
     setStatus(next);
@@ -173,14 +174,14 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!requested || !status?.prayer_schedule) return;
     const now = Date.now()+clockOffsetRef.current;
-    const boundaries = prayerWindows(status.prayer_schedule, ADZAN_DURATION)
+    const boundaries = prayerWindows(status.prayer_schedule)
       .flatMap(w => [w.start,w.end]).filter(t=>t>now).sort((a,b)=>a-b);
     const when = boundaries[0];
     if (!when) return;
     const timer = setTimeout(() => {
       if (!intentRef.current) return;
       const latest = statusRef.current;
-      const adzan = latest && adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current),latest, ADZAN_DURATION);
+      const adzan = latest && adzanFromSchedule(new Date(Date.now()+clockOffsetRef.current),latest);
       if (adzan) applyStatus(adzan);
       // At the end, resume the scheduled programme through the authoritative API.
       void refreshStatus();
