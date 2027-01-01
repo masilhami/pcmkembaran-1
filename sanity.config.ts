@@ -11,7 +11,7 @@ import TopArticlesWidget from './sanity/widgets/TopArticlesWidget'
 import ProjectDetailsWidget from './sanity/widgets/ProjectDetailsWidget'
 
 // Impor Ikon untuk estetika menu
-import { CalendarIcon, HomeIcon, UsersIcon, PinIcon, ImagesIcon, DownloadIcon, DocumentsIcon } from '@sanity/icons'
+import { CalendarIcon, HomeIcon, UsersIcon, PinIcon, ImagesIcon, DownloadIcon, DocumentsIcon, PlayIcon } from '@sanity/icons'
 
 // BERHASIL DIPERBAIKI: Menggunakan Project ID Baru yang Aktif dari image_a33b3d.png
 const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID || 'deyoeizv'
@@ -56,9 +56,11 @@ export default defineConfig({
             S.documentTypeListItem('gallery').title('Galeri Foto').icon(ImagesIcon),
             S.documentTypeListItem('download').title('Manajemen Unduhan').icon(DownloadIcon),
             
+            S.divider(),
+            S.documentTypeListItem('radioConfig').title('Radio Berkemajuan — Jadwal & Siaran').icon(PlayIcon),
             // Otomatis memunculkan tipe lain agar tidak ada yang tertinggal
             ...S.documentTypeListItems().filter(
-              (listItem) => !['post', 'jadwalKajian', 'profile', 'pimpinan', 'ranting', 'masjid', 'gallery', 'download'].includes(listItem.getId() as string)
+              (listItem) => !['post', 'jadwalKajian', 'profile', 'pimpinan', 'ranting', 'masjid', 'gallery', 'download', 'radioConfig'].includes(listItem.getId() as string)
             ),
           ]),
     }),
