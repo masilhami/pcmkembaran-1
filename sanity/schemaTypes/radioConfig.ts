@@ -1,285 +1,87 @@
-import { Rule } from 'sanity'
+import { defineType, defineField, defineArrayMember } from 'sanity'
+import RadioScheduleInput from '../components/RadioScheduleInput'
+import { DAY_OPTIONS, MODE_OPTIONS, clockMinutes, dayLabel, durationLabel, formatClock, modeLabel, isAudioSource, isYoutubeSource, overlapWarnings, type AdminSlot } from '../radioAdmin'
 
-export default {
-  name: 'radioConfig',
-  title: 'Konfigurasi Radio & Live',
-  type: 'document',
-  icon: () => '📻',
-  fieldsets: [
-    {
-      name: 'stationMetadata',
-      title: 'Metadata Stasiun Utama',
-      options: { collapsible: true, collapsed: false }
-    },
-    {
-      name: 'broadcastingManagement',
-      title: 'Sistem Otomatisasi Jadwal & Acara',
-      options: { collapsible: false }
-    }
+const activePlaylist = (context:any) => {
+  const key=context.path?.find((part:any)=>part && typeof part==='object' && '_key' in part)?._key
+  const slot=context.document?.schedules?.find((item:any)=>item._key===key)
+  return !slot || slot.broadcastMode==='playlist_mp3'
+}
+
+export default defineType({
+  name:'radioConfig',
+  title:'Radio Berkemajuan',
+  type:'document',
+  icon:()=> '📻',
+  groups:[
+    {name:'program',title:'Jadwal siaran',default:true},
+    {name:'station',title:'Identitas radio'},
   ],
-  fields: [
-    // =========================================================================
-    // FIELDSET 1: METADATA UTAMA STASIUN
-    // =========================================================================
-    {
-      name: 'radioName',
-      title: 'Nama Stasiun Radio',
-      type: 'string',
-      fieldset: 'stationMetadata',
-      initialValue: 'Radio Suara Berkemajuan',
-      validation: (rule: Rule) => rule.required().min(3).max(50),
-    },
-    {
-      name: 'stationTagline',
-      title: 'Slogan / Tagline Radio',
-      type: 'string',
-      fieldset: 'stationMetadata',
-      initialValue: 'Muhammadiyah Islamic Broadcast',
-      validation: (rule: Rule) => rule.required(),
-    },
-    {
-      name: 'fallbackThumbnail',
-      title: 'Cover Art Default (Fallback)',
-      description: 'Gambar banner yang muncul di player jika acara tidak memiliki thumbnail khusus.',
-      type: 'image',
-      fieldset: 'stationMetadata',
-      options: { hotspot: true },
-    },
-
-    // =========================================================================
-    // FIELDSET 2: SISTEM JADWAL TUNGGAL 24 JAM & MINGGUAN (HYBRID)
-    // =========================================================================
-    {
-      name: 'schedules',
-      title: 'Rangkaian Jadwal Siaran 24 Jam',
-      description: 'Susun daftar rangkaian acara harian berdasarkan alokasi waktu jam aktif di bawah ini.',
-      fieldset: 'broadcastingManagement',
-      type: 'array',
-      validation: (rule: Rule) => rule.required().min(1).error('Minimal harus ada 1 jadwal siaran aktif.'),
-      of: [
-        {
-          type: 'object',
-          name: 'radioSchedule',
-          title: 'Blok Jadwal Siaran',
-          icon: () => '🕒',
-          fields: [
-            {
-              name: 'day',
-              title: 'Hari Siaran',
-              type: 'string',
-              description: 'Pilih hari spesifik untuk jadwal ini. Pilih "Setiap Hari" jika rutin tayang tiap hari.',
-              options: {
-                list: [
-                  { title: '🔄 Setiap Hari', value: 'everyday' },
-                  { title: 'Senin', value: 'Monday' },
-                  { title: 'Selasa', value: 'Tuesday' },
-                  { title: 'Rabu', value: 'Wednesday' },
-                  { title: 'Kamis', value: 'Thursday' },
-                  { title: 'Jumat', value: 'Friday' },
-                  { title: 'Sabtu', value: 'Saturday' },
-                  { title: 'Minggu', value: 'Sunday' },
-                ],
-              },
-              initialValue: 'everyday',
-              validation: (rule: Rule) => rule.required().error('Hari siaran wajib ditentukan.'),
-            },
-            {
-              name: 'eventName',
-              title: 'Nama Acara / Kajian',
-              type: 'string',
-              validation: (rule: Rule) => rule.required().error('Nama acara wajib diisi.'),
-            },
-            {
-              name: 'speaker',
-              title: 'Narasumber / Murattal Oleh',
-              type: 'string',
-              description: 'Contoh: Ustadz Dr. KH. Ahmad, S.Ag atau Nama Qori',
-              initialValue: 'PCM Kembaran',
-            },
-            {
-              name: 'startTime',
-              title: 'Jam Mulai (Format HH:MM)',
-              type: 'string',
-              description: 'Gunakan format 24 jam dengan batas penulisan yang ketat. Contoh: 04:30, 09:00, 18:15',
-              placeholder: '04:30',
-              validation: (rule: Rule) => rule.required().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, { name: 'HH:MM format' }),
-            },
-            {
-              name: 'endTime',
-              title: 'Jam Selesai (Format HH:MM)',
-              type: 'string',
-              description: 'Contoh: 06:00, 11:30, 19:30',
-              validation: (rule: Rule) => rule.required().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, { name: 'HH:MM format' }),
-            },
-            {
-              name: 'broadcastMode',
-              title: 'Mode Siaran Jam Ini',
-              type: 'string',
-              options: {
-                list: [
-                  { title: '🎥 Live YouTube', value: 'youtube_live' },
-                  { title: '🎵 Playlist MP3 (Archive.org Teks URL)', value: 'playlist_mp3' },
-                  { title: '📻 Relay Radio FM / Live Stream Lain', value: 'relay_stream' },
-                ],
-                layout: 'radio',
-              },
-              initialValue: 'playlist_mp3',
-              validation: (rule: Rule) => rule.required(),
-            },
-            
-            // -----------------------------------------------------------------
-            // FIELD KONDISIONAL: MUNCUL JIKA MEMILIH MODE RELAY RADIO FM
-            // -----------------------------------------------------------------
-            {
-              name: 'relayAudioUrl',
-              title: 'URL Stream Radio FM Target (Relay)',
-              type: 'url',
-              description: 'Masukkan URL Icecast/Shoutcast resmi radio target.',
-              placeholder: 'http://streaming.radiomu.id:8000/stream',
-              hidden: ({ parent }: any) => parent?.broadcastMode !== 'relay_stream',
-              validation: (rule: Rule) =>
-                rule.custom((value, context: any) => {
-                  if (context.parent?.broadcastMode === 'relay_stream' && !value) {
-                    return 'URL Stream Relay wajib diisi jika memilih mode Relay Radio.';
-                  }
-                  return true;
-                }),
-            },
-
-            // -----------------------------------------------------------------
-            // FIELD KONDISIONAL: MUNCUL JIKA LIVE YOUTUBE (Biasa Di-Mute / Live Video Only)
-            // -----------------------------------------------------------------
-            {
-              name: 'youtubeVideoId',
-              title: 'YouTube Live Video ID',
-              type: 'string',
-              description: 'Masukkan ID video saja dari tautan LIVE STREAMING resmi YouTube. (Contoh: dQw4w9WgXcQ)',
-              placeholder: 'dQw4w9WgXcQ',
-              hidden: ({ parent }: any) => parent?.broadcastMode !== 'youtube_live',
-              validation: (rule: Rule) =>
-                rule.custom((value, context: any) => {
-                  const mode = context.parent?.broadcastMode;
-                  if (mode === 'youtube_live' && !value) {
-                    return 'Video ID wajib diisi jika Anda memilih mode Live YouTube.';
-                  }
-                  return true;
-                }),
-            },
-
-            // -----------------------------------------------------------------
-            // FIELD KONDISIONAL PLAYLIST MP3 ARCHIVE
-            // -----------------------------------------------------------------
-            {
-              name: 'playlist',
-              title: 'Daftar Antrean File MP3 (Bypass CDN Link)',
-              type: 'array',
-              hidden: ({ parent }: any) => parent?.broadcastMode !== 'playlist_mp3',
-              validation: (rule: Rule) =>
-                rule.custom((value, context: any) => {
-                  const tracks = value as any[];
-                  if (context.parent?.broadcastMode === 'playlist_mp3' && (!tracks || tracks.length === 0)) {
-                    return 'Minimal harus menginput 1 track data URL ke dalam playlist.';
-                  }
-                  return true;
-                }),
-              of: [
-                {
-                  type: 'object',
-                  name: 'track',
-                  title: 'Track Audio',
-                  icon: () => '🎵',
-                  fields: [
-                    { 
-                      name: 'audioUrl', 
-                      title: 'Direct Link MP3 Dari Archive.org', 
-                      type: 'url',
-                      description: 'Wajib masukkan tautan langsung berakhiran .mp3 dari archive.org (Contoh: https://archive.org/download/nama-folder/file.mp3)',
-                      placeholder: 'https://archive.org/download/...',
-                      validation: (rule: Rule) => 
-                        rule.required()
-                          .uri({ scheme: ['http', 'https'] })
-                          .custom((value: string | undefined) => {
-                            if (value && !value.toLowerCase().includes('archive.org')) {
-                              return '🚨 BAHAYA! Wajib menggunakan server host archive.org agar kuota Sanity/Vercel tidak jebol!';
-                            }
-                            return true;
-                          })
-                    },
-                    { 
-                      name: 'trackTitle', 
-                      title: 'Judul Track Audio / Nama Kajian', 
-                      type: 'string',
-                      validation: (rule: Rule) => rule.required().error('Judul rekaman wajib ditulis.')
-                    },
-                    { 
-                      name: 'speaker', 
-                      title: 'Narasumber / Pengisi Acara (Opsional)', 
-                      type: 'string',
-                      description: 'Kosongkan jika ingin otomatis mengikuti nama pembicara utama di atas.',
-                    },
-                    {
-                      name: 'duration',
-                      title: 'Durasi Total Audio (Hitungan Detik)',
-                      type: 'number',
-                      description: 'Hitung durasi file dalam satuan detik murni. Contoh: Jika durasi kajian 1 jam 15 menit, maka isi: 4500.',
-                      validation: (rule: Rule) => rule.required().positive().integer().error('Durasi dalam detik wajib diisi angka bulat.')
-                    }
-                  ],
-                  preview: {
-                    select: {
-                      title: 'trackTitle',
-                      artist: 'speaker',
-                      url: 'audioUrl'
-                    },
-                    prepare(selection: any) {
-                      const { title, artist } = selection;
-                      return {
-                        title: title || 'Track Tanpa Judul',
-                        subtitle: artist ? `👤 ${artist} | 🔗 Link Aman` : `👤 Pengisi Blok | 🔗 Link Aman`,
-                      }
-                    },
-                  },
-                },
+  fields:[
+    defineField({
+      name:'schedules',title:'Daftar acara siaran',description:'Susun kegiatan harian atau mingguan. Semua waktu menggunakan WIB (Asia/Jakarta). Buka acara untuk mengubahnya, atau tambah acara baru di bawah.',
+      group:'program',type:'array',components:{input:RadioScheduleInput},
+      validation:rule=>[
+        rule.required().min(1).error('Tambahkan sedikitnya satu acara siaran.'),
+        rule.custom(value=>overlapWarnings((value || []) as AdminSlot[]).length ? 'Ada acara dengan jam yang beririsan; periksa ringkasan jadwal.' : true).warning(),
+      ],
+      of:[defineArrayMember({
+        type:'object',name:'radioSchedule',title:'Acara siaran',icon:()=> '🕒',
+        fields:[
+          defineField({name:'eventName',title:'Nama acara',type:'string',description:'Contoh: Kajian Subuh atau Murattal Al-Qur’an.',validation:r=>r.required().error('Nama acara wajib diisi.')}),
+          defineField({name:'day',title:'Hari tayang',type:'string',description:'Pilih Setiap hari untuk acara berulang setiap hari.',options:{list:DAY_OPTIONS},initialValue:'everyday',validation:r=>r.required()}),
+          defineField({name:'startTime',title:'Mulai (WIB)',type:'string',placeholder:'04:30',description:'Format jam 24 jam, contoh 04:30 atau 18:15.',validation:r=>r.required().custom(v=>clockMinutes(v)!==null || 'Masukkan jam valid, contoh 04:30.')}),
+          defineField({name:'endTime',title:'Selesai (WIB)',type:'string',placeholder:'06:00',description:'Jika lebih kecil dari jam mulai, acara berlanjut sampai esok hari (contoh 23:00–01:00).',validation:r=>r.required().custom((v,c)=>{
+            const end=clockMinutes(v),start=clockMinutes((c.parent as AdminSlot)?.startTime)
+            return end===null?'Masukkan jam valid, contoh 06:00.':end===start?'Jam selesai harus berbeda dari jam mulai.':true
+          })}),
+          defineField({name:'speaker',title:'Narasumber / pengisi acara',type:'string',description:'Opsional; nama ustaz, qari, atau tim penyiar.',initialValue:'PCM Kembaran'}),
+          defineField({name:'broadcastMode',title:'Jenis siaran',description:'Pilih rekaman untuk pemutaran otomatis, YouTube untuk video langsung, atau relay untuk menyambung radio lain.',type:'string',options:{list:MODE_OPTIONS,layout:'radio'},initialValue:'playlist_mp3',validation:r=>r.required()}),
+          defineField({
+            name:'youtubeVideoId',title:'Link atau ID YouTube Live',type:'string',placeholder:'https://www.youtube.com/watch?v=…',
+            description:'Salin tautan video/live YouTube atau ID 11 karakter. Pastikan video publik dan mengizinkan pemutaran sematan.',
+            hidden:({parent})=>parent?.broadcastMode!=='youtube_live',
+            validation:r=>r.custom((v,c)=>(c.parent as any)?.broadcastMode!=='youtube_live' || isYoutubeSource(v) || 'Masukkan tautan atau ID video YouTube yang valid.'),
+          }),
+          defineField({
+            name:'relayAudioUrl',title:'Alamat siaran radio (HTTPS)',type:'url',placeholder:'https://radio.example.org/stream',
+            description:'Masukkan alamat stream audio langsung dari penyedia resmi. Bukan tautan halaman website atau tautan player.',
+            hidden:({parent})=>parent?.broadcastMode!=='relay_stream',
+            validation:r=>r.custom((v,c)=>(c.parent as any)?.broadcastMode!=='relay_stream' || isAudioSource(v) || isAudioSource((c.parent as any)?.relayUrl) || 'Masukkan URL siaran langsung HTTPS yang valid.'),
+          }),
+          defineField({
+            name:'relayUrl',title:'Alamat relay lama (tersimpan)',type:'url',readOnly:true,description:'Data lama tetap dipertahankan. Isi alamat siaran baru di atas jika perlu mengganti sumber.',
+            hidden:({parent})=>parent?.broadcastMode!=='relay_stream' || !parent?.relayUrl,
+          }),
+          defineField({
+            name:'playlist',title:'Antrean rekaman audio',description:'Tambah rekaman sesuai urutan yang akan diputar. Jika antrean lebih pendek dari waktu acara, radio mengulang dari awal. Pastikan berkas boleh disiarkan.',
+            type:'array',hidden:({parent})=>parent?.broadcastMode!=='playlist_mp3',
+            validation:r=>r.custom((v,c)=>(c.parent as any)?.broadcastMode!=='playlist_mp3' || !!v?.length || 'Tambahkan minimal satu rekaman.'),
+            of:[defineArrayMember({
+              name:'track',title:'Rekaman audio',type:'object',icon:()=> '🎵',
+              fields:[
+                defineField({name:'trackTitle',title:'Judul rekaman',type:'string',description:'Judul yang terlihat di player radio.',validation:r=>r.custom((v,c)=>!activePlaylist(c)||!!v?.trim()||'Masukkan judul rekaman.').warning()}),
+                defineField({name:'audioUrl',title:'Tautan langsung audio (HTTPS)',type:'url',placeholder:'https://archive.org/download/…/audio.mp3',description:'Gunakan tautan berkas langsung HTTPS dari sumber resmi atau penyimpanan yang diizinkan. Jangan masukkan tautan halaman pemutar.',validation:r=>r.custom((v,c)=>!activePlaylist(c)||isAudioSource(v)||!!(c.parent as any)?.audioFile?.asset?._ref||'Tautan audio HTTPS atau rekaman lama yang valid diperlukan.')}),
+                defineField({name:'audioFile',title:'Berkas audio lama (tersimpan)',type:'file',readOnly:true,hidden:({parent})=>!parent?.audioFile?.asset?._ref,description:'Data lama tidak diubah. Untuk rekaman baru, gunakan tautan audio langsung.'}),
+                defineField({name:'speaker',title:'Pengisi rekaman',type:'string',description:'Opsional; jika kosong, menggunakan pengisi acara.'}),
+                defineField({name:'duration',title:'Durasi (detik)',type:'number',description:'Tulis total durasi dalam detik. 10 menit = 600, 30 menit = 1800, 1 jam = 3600. Durasi yang tepat menjaga urutan tetap sinkron.',validation:r=>r.custom((v,c)=>!activePlaylist(c)||(Number.isInteger(v)&&Number(v)>0)||((v===undefined||v===null)&&!!(c.parent as any)?.audioFile?.asset?._ref)||'Isi durasi positif berupa angka bulat dalam detik.')}),
               ],
-            },
-          ],
-          
-          preview: {
-            select: {
-              title: 'eventName',
-              start: 'startTime',
-              end: 'endTime',
-              mode: 'broadcastMode',
-              speakerName: 'speaker',
-              daySelected: 'day'
-            },
-            prepare(selection: any) {
-              const { title, start, end, mode, speakerName, daySelected } = selection
-              
-              let modeLabel = '🎵 MP3 Playlist'
-              if (mode === 'youtube_live') modeLabel = '🎥 YT Live'
-              if (mode === 'relay_stream') modeLabel = '📻 FM Relay'
-              
-              const dayLabels: Record<string, string> = {
-                everyday: 'Setiap Hari',
-                Monday: 'Senin',
-                Tuesday: 'Selasa',
-                Wednesday: 'Rabu',
-                Thursday: 'Kamis',
-                Friday: 'Jumat',
-                Saturday: 'Sabtu',
-                Sunday: 'Minggu'
-              }
-              const activeDay = dayLabels[daySelected || 'everyday'] || 'Setiap Hari'
-
-              return {
-                title: title || 'Acara Tanpa Nama',
-                subtitle: `📅 [${activeDay}] 🕒 ${start || '00:00'} - ${end || '00:00'} | ${modeLabel} — Oleh: ${speakerName || 'PCM Kembaran'}`,
-              }
-            },
+              preview:{select:{title:'trackTitle',artist:'speaker',duration:'duration'},prepare({title,artist,duration}){return {title:title||'Rekaman tanpa judul',subtitle:[artist||'Pengisi acara',durationLabel(duration)].join(' • ')}}},
+            })],
+          }),
+        ],
+        preview:{
+          select:{title:'eventName',start:'startTime',end:'endTime',mode:'broadcastMode',speaker:'speaker',day:'day'},
+          prepare({title,start,end,mode,speaker,day}){
+            const overnight=(clockMinutes(end)??1440)<(clockMinutes(start)??0)
+            return {title:title||'Acara tanpa nama',subtitle:`${dayLabel(day)} • ${formatClock(start)}–${formatClock(end)} WIB${overnight?' (esok)':''} • ${modeLabel(mode)}${speaker?' • '+speaker:''}`}
           },
         },
-      ],
-    },
+      })],
+    }),
+    defineField({name:'radioName',title:'Nama radio',type:'string',group:'station',initialValue:'Radio Suara Berkemajuan',validation:r=>r.required().min(3).max(50)}),
+    defineField({name:'stationTagline',title:'Slogan radio',type:'string',group:'station',initialValue:'Muhammadiyah Islamic Broadcast',validation:r=>r.required()}),
+    defineField({name:'fallbackThumbnail',title:'Gambar radio umum',description:'Gambar saat acara tidak memiliki thumbnail khusus.',type:'image',group:'station',options:{hotspot:true}}),
   ],
-}
+  preview:{select:{title:'radioName',subtitle:'stationTagline',media:'fallbackThumbnail'},prepare({title,subtitle,media}){return {title:title||'Radio Berkemajuan',subtitle:subtitle||'Pengaturan siaran',media}}},
+})
